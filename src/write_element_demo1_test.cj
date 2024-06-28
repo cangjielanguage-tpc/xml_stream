@@ -1,5 +1,7 @@
 package xmlstream
 
+from std import io.ByteArrayStream
+
 @Test
 class TestWriteElementDemo1 {
     @TestCase
