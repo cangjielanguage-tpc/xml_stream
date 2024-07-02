@@ -7,11 +7,31 @@ from std import fs.{File, OpenOption}
 
 @Test
 class TestReadElementDemo1 {
+    private static let expectStr = """
+service: {
+    syshead: {
+        service_code: 302000006,
+        service_scn: 03,
+        file_flag: 0,
+        file_path: path: http://example.org&arg1=v1,
+        auth_flag: 
+    },
+    apphead: {
+        pg_up_or_pg_dn: ,
+        page_total_num: 
+    },
+    body: {
+        whole_part_seq_no: 20240328193211204871,
+        cur_page_no: 001,
+        cur_page_name: 初始页
+    }
+}"""
+
     @TestCase
     func testDemo1(): Unit {
         let xmlFile = File("test/data/demo1.xml", Open(true, false))
         let s: Service = XmlReader(xmlFile).readObject()
-        println(s)
+        @Expect(s.toString() == expectStr)
         xmlFile.close()
     }
 }
@@ -33,13 +53,12 @@ class Service <: XmlDeserializable<Service> & ToString {
         return Service(sh, ah, b)
     }
 
-
     public func toString(): String {
         return """
 service: {
     syshead: {
         service_code: ${this.syshead.service_code},
-        service_scan: ${this.syshead.service_scan},
+        service_scn: ${this.syshead.service_scn},
         file_flag: ${this.syshead.file_flag},
         file_path: ${this.syshead.file_path},
         auth_flag: ${this.syshead.auth_flag}
@@ -59,20 +78,20 @@ service: {
 
 struct SysHead <: XmlDeserializable<SysHead>{
     var service_code: String = ""
-    var service_scan: String = ""
+    var service_scn: String = ""
     var file_flag: String = ""
     var file_path: String = ""
     var auth_flag: String = ""
 
     public static func fromXml(r: XmlReader): SysHead {
         var sh = SysHead()
-        r.readElementStart("syhead")
+        r.readElementStart("syshead")
         sh.service_code = r.readElementData("service_code")
-        sh.service_scan = r.readElementData("service_scan")
+        sh.service_scn = r.readElementData("service_scn")
         sh.file_flag = r.readElementData("file_flag")
         sh.file_path = r.readElementData("file_path")
         sh.auth_flag = r.readElementData("auth_flag")
-        r.readElementEnd("syhead")
+        r.readElementEnd("syshead")
         return sh;
     }
 }

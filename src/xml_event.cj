@@ -33,10 +33,10 @@ public class EntityDecl {
 }
 
 public class EntityReference {
-    public EntityReference(private let _name: String, private let _decl: ?EntityDecl) {}
+    public EntityReference(private let _name: String, private let _decl: EntityDecl) {}
 
     public prop name: String { get() { _name } }
-    public prop decl: ?EntityDecl { get() { _decl } }
+    public prop decl: EntityDecl { get() { _decl } }
 }
 
 public class QName {
