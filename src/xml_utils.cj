@@ -249,6 +249,8 @@ class Stack<T> {
     private var buff = Array<T>(16, item: unsafe { zeroValue<T>() })
     private var idx = 0
 
+    public prop size: Int64 { get() { idx } }
+
     public func pop(): T {
         if (isEmpty()) {
             throw XmlException("Failed to pop, stack is empty!")

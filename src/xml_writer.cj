@@ -6,17 +6,23 @@ public interface XmlSerializable {
 
 public class XmlWriter {
     private var _indent = ""
-    private var lastName = ""
+    private var status = Status.Init
+
+    private var stack = Stack<String>()
 
     public XmlWriter(private let output: OutputStream) {}
 
     public mut prop elementIndent: String {
         get() { _indent }
-        set(v) { _indent = v }
+        set(v) { 
+            for (b in v where b != b' ' && b != b'\t') {
+                throw IllegalArgumentException("Invalid character `${b}`")
+            }
+            _indent = v
+        }
     }
 
     public func writeObject<T>(v: T): XmlWriter where T <: XmlSerializable {
-        // TODO
         v.toXml(this)
         return this
     }
@@ -26,39 +32,64 @@ public class XmlWriter {
     }
 
     public func writeDecl(version!: String="1.0", encoding!: String="UTF-8", standalone!: ?Bool=None): XmlWriter {
-        // TODO
-        var standaloneTxt = ""
+        status.assert(Status.Init)
+
+        write("<?xml version=\"")
+        write(version)
+        write("\" encoding=\"")
+        write(encoding)
+        write("\"")
         if (let Some(yes) <- standalone) {
-            standaloneTxt = if (yes) {" standalone=\"yes\""} else { " standalone=\"no\"" }
+            match (yes) {
+                case true  => write(" standalone=\"yes\"")
+                case false => write(" standalone=\"no\"")
+            }
         }
-        output.write("<?xml version=\"${version}\" encoding=\"${encoding}\"${standaloneTxt}?>".toArray())
+        write("?>")
+
+        status = Status.Decl
         return this
     }
 
-
     public func writeElementStart(name: String, prefix!: ?String=None): XmlWriter {
-        // TODO
-        output.write("<${name}>".toArray())
-        lastName = name
-        return this
+        writeMarkup(Status.ElementStart) {
+            write("<")
+            write(name)
+            stack.push(name)
+        }
     }
 
     public func writeElementEnd(emptyElement!: Bool=false): XmlWriter {
-        // TODO
-        output.write("</${lastName}>".toArray())
-        return this
+        // pop name from stack
+        let name = stack.pop()
+
+        // close the StartTag
+        if (emptyElement && status.check(Status.ElementStart | Status.Attribute | Status.Namespace)) {
+            write("/>")
+            status = Status.ElementEnd
+            return this
+        }
+
+        // write EndTag
+        writeMarkup(Status.ElementEnd) {
+            write("</")
+            write(name)
+            write(">")
+        }
     }
 
     public func writeText(text: String): XmlWriter {
-        // TODO
-        output.write(text.toArray())
-        return this
+        writeTextContent(text) { txt =>
+            write(txt)
+        }
     }
 
     public func writeCData(text: String): XmlWriter {
-        // TODO
-        output.write("<!CDATA[${text}]]>".toArray())
-        return this
+        writeTextContent(text) { _ =>
+            write("<![CDATA[")
+            write(text)
+            write("]]>")
+        }
     }
 
     public func writeComment(text: String): XmlWriter {
@@ -84,4 +115,54 @@ public class XmlWriter {
     public func writeEntityRef(name: String): XmlWriter {
         throw UnsupportedException()
     }
+
+    private func writeMarkup(newStatus: Status, writeContent: ()->Unit): XmlWriter {
+        // close the parent ElementStartTag if need
+        if (status.check(Status.ElementStart | Status.Attribute | Status.Namespace)) {
+            write(">")
+        }
+
+        // write indent
+        if (indentCondition(newStatus)) {
+            write("\n")
+            for (_ in 0..stack.size) {
+                write(_indent)
+            }
+        }
+
+        writeContent()
+        status = newStatus
+        return this
+    }
+
+    private func writeTextContent(text: String, writeContent: (String)->Unit): XmlWriter {
+        if (text.isEmpty()) {
+            return this
+        }
+
+        // close the parent ElementStartTag if need
+        if (status.check(Status.ElementStart | Status.Attribute | Status.Namespace)) {
+            write(">")
+        }
+        // TODO repalse the escape chars
+        writeContent(text) 
+        status = Status.Text // represent Text|CData|EntityRef
+        return this
+    }
+
+    private func indentCondition(newStatus: Status): Bool {
+        return match {
+            case _indent.isEmpty() => false
+            case status == Status.Text => false
+            case newStatus == Status.ElementEnd && 
+                    status.check(Status.ElementStart | Status.Attribute | Status.Namespace) 
+                    => false
+            case _  => true
+        }
+    }
+
+    private func write(data: String): Unit {
+        output.write(data.toArray())
+    }
+
 }
