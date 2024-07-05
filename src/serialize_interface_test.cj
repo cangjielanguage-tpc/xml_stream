@@ -3,14 +3,34 @@ package xmlstream
 from std import io.ByteArrayStream
 
 @Test
-class TestWriteElementDemo1 {
+class SerializeInterfaceTest {
+    let expectStr = """
+<?xml version="1.0" encoding="UTF-8"?>
+<service>
+    <service_header>
+        <service_id>414000000002</service_id>
+        <request_id></request_id>
+        <service_time>20211203120000</service_time>
+        <service_sn>1800588955149180427</service_sn>
+    </service_header>
+    <service_body>
+        <request>
+            <g_biz_sequence_id></g_biz_sequence_id>
+            <page_biz_id></page_biz_id>
+            <page_path>path: <![CDATA[http://example.org&arg1=v1]]></page_path>
+            <empty/>
+        </request>
+    </service_body>
+</service>"""
+
     @TestCase
     func testDemo1(): Unit {
         let out = ByteArrayStream()
         let writer = XmlWriter(out)
         writer.elementIndent = "    "
         writer.writeObject(Service()).flush()
-        println(String.fromUtf8(out.bytes()))
+        let xmlStr = String.fromUtf8(out.bytes())
+        @Expect(xmlStr == expectStr)
     }
 }
 

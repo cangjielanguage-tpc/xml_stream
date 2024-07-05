@@ -6,7 +6,7 @@ from std import unittest.testmacro.*
 from std import fs.{File, OpenOption}
 
 @Test
-class TestReadElementDemo1 {
+class TestDeserializeInterface {
     private static let expectStr = """
 service: {
     syshead: {
@@ -86,11 +86,11 @@ struct SysHead <: XmlDeserializable<SysHead>{
     public static func fromXml(r: XmlReader): SysHead {
         var sh = SysHead()
         r.readElementStart("syshead")
-        sh.service_code = r.readElementData("service_code")
-        sh.service_scn = r.readElementData("service_scn")
-        sh.file_flag = r.readElementData("file_flag")
-        sh.file_path = r.readElementData("file_path")
-        sh.auth_flag = r.readElementData("auth_flag")
+        sh.service_code = r.readElementText("service_code")
+        sh.service_scn = r.readElementText("service_scn")
+        sh.file_flag = r.readElementText("file_flag")
+        sh.file_path = r.readElementText("file_path")
+        sh.auth_flag = r.readElementText("auth_flag")
         r.readElementEnd("syshead")
         return sh;
     }
@@ -104,8 +104,8 @@ struct AppHead <: XmlDeserializable<AppHead>{
     public static func fromXml(r: XmlReader): AppHead {
         var ah = AppHead()
         r.readElementStart("apphead")
-        ah.pg_up_or_pg_dn = r.readElementData("pg_up_or_pg_dn")
-        ah.page_total_num = r.readElementData("page_total_num")
+        ah.pg_up_or_pg_dn = r.readElementText("pg_up_or_pg_dn")
+        ah.page_total_num = r.readElementText("page_total_num")
         r.readElementEnd("apphead")
         return ah
     }
@@ -119,9 +119,9 @@ struct Body <: XmlDeserializable<Body> {
     public static func fromXml(r: XmlReader): Body {
         var body = Body()
         r.readElementStart("body")
-        body.whole_part_seq_no = r.readElementData("whole_part_seq_no")
-        body.cur_page_no = r.readElementData("cur_page_no")
-        body.cur_page_name = r.readElementData("cur_page_name")
+        body.whole_part_seq_no = r.readElementText("whole_part_seq_no")
+        body.cur_page_no = r.readElementText("cur_page_no")
+        body.cur_page_name = r.readElementText("cur_page_name")
         r.readElementEnd("body")
         return body
     }

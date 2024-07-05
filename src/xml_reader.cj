@@ -91,7 +91,7 @@ public class XmlReader {
             throw XmlException("Unsupported XML version: `${version}`.")
         }
 
-        skipWhitesace()
+        skipWhitespace()
         let encoding: ?String = match (buf[0]) {
             case b'e' => readValue("encoding")
             case b's' | b'?' => None
@@ -103,7 +103,7 @@ public class XmlReader {
             }
         }
 
-        skipWhitesace()
+        skipWhitespace()
         var standalone: ?Bool = None
         let standaloneStr: ?String = match (buf[0]) {
             case b's' => readValue("standalone")
@@ -119,14 +119,14 @@ public class XmlReader {
         }
 
         // skip '?>'
-        skipWhitesace()
+        skipWhitespace()
         readString("?>")
 
         readAfterLastPeek = true
         return (version, encoding, standalone)
     }
 
-    public func readElementData(name: String, namespace!: ?String=None): String {
+    public func readElementText(name: String, namespace!: ?String=None): String {
         readElementStart(name, namespace: namespace)
         buf.skipBytes { b => b != b'>' && b != b'/' } // skip attributes
 
@@ -139,28 +139,18 @@ public class XmlReader {
         return data
     }
 
-    public func readElementStart(name: String, namespace!: ?String=None): ?Array<Attribute> {
+    public func readElementStart(name: String, namespace!: ?String=None): Unit {
         peek()
         status.assert(Status.ElementStart)
         buf.skip(1) // skip '<'
         readString(name)
-
-        // read Atributes
-        skipWhitesace()
-        let attrs = DisposableCollector<Attribute>()
-        while (buf[0] != b'/' && buf[0] != b'>') {
-            attrs.collect(readAttribute())
-            skipWhitesace()
-        }
-
         readAfterLastPeek = true
         stack.push(name)
-        return attrs.dump()
     }
 
     public func readElementEnd(name: String, namespace!: ?String=None): Unit {
         if (name != stack.peek()) {
-            throw IllegalArgumentException("Element name should be `${stack.peek()}`")
+            throw XmlException("Element name should be `${stack.peek()}`")
         }
 
         peek()
@@ -177,7 +167,7 @@ public class XmlReader {
         status.assert(Status.ElementEnd)
         buf.skip(2) // skip '</'
         readString(name)
-        skipWhitesace()
+        skipWhitespace()
         readByte(b'>')
         readAfterLastPeek = true
         stack.pop()
@@ -297,15 +287,15 @@ public class XmlReader {
 
     // TODO support xml:space="preserve"
     private func readUntilEvent(): Unit {
-        skipWhitesace()
+        skipWhitespace()
         if (buf[0] == b'>') {
             status = Status.MarkupClose
             buf.skip(1) // skip '>'
-            skipWhitesace()
+            skipWhitespace()
         }
     }
 
-    private func skipWhitesace(): Unit {
+    private func skipWhitespace(): Unit {
         buf.skipBytes(isWhitespace)
     }
 
