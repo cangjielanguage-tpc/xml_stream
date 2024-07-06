@@ -1,6 +1,6 @@
 package xmlstream
 
-public enum XmlEvent {
+public enum XmlEvent <: Equatable<XmlEvent> & Hashable & ToString {
     | Decl
     | Comment
     | ProcInst
@@ -12,6 +12,52 @@ public enum XmlEvent {
     | Text
     | CData
     | EntityRef
+
+    public operator func ==(other: XmlEvent): Bool {
+        this.id == other.id
+    }
+
+    public operator func !=(other: XmlEvent): Bool {
+        return !(this == other)
+    }
+
+    public func hashCode(): Int64 {
+        return this.id
+    }
+
+    public func toString(): String {
+        return match (this) {
+            case Decl => "Decl"
+            case Comment => "Comment"
+            case ProcInst => "ProcInst"
+            case DTD => "DTD"
+            case ElementStart => "ElementStart"
+            case ElementEnd => "ElementEnd"
+            case Attribute => "Attribute"
+            case Namespace => "Namespace"
+            case Text => "Text"
+            case CData => "CData"
+            case EntityRef => "EntityRef"
+        }
+    }
+
+    private prop id: Int64 {
+        get () {
+            return match (this) {
+                case Decl => 0
+                case Comment => 1
+                case ProcInst => 2
+                case DTD => 3
+                case ElementStart => 4
+                case ElementEnd => 5
+                case Attribute => 6
+                case Namespace => 7
+                case Text => 8
+                case CData => 9
+                case EntityRef => 10
+            }
+        }
+    }
 }
 
 public class DocTypeDecl {

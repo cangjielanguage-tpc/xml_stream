@@ -71,14 +71,22 @@ public class XmlReader {
 
     public func skip(): Unit {
         match (status.toEvent()){
-            case ElementStart | ElementEnd | Comment | Decl | ProcInst 
-                                        => buf.skipBytes { b => b != b'>' } // '>' will read by `readUntilEvent`
+            case ElementStart           => readElementStart()
+            case ElementEnd             => readElementEnd()
             case Text                   => buf.skipBytes { b => b != b'<' && b != b'&' }
-            case Attribute | Namespace  => readAttribute()
-            case CData                  => readCData()
-            case EntityRef              => buf.skipBytes { b => b != b';' }
+            case Attribute | Namespace  => 
+                                           buf.skipBytes { b => b != b'\'' && b != b'"' }
+                                           let q = buf[0]
+                                           buf.skip(1)
+                                           buf.skipBytes { b => b != q }
+                                           buf.skip(1)
+            case Comment | Decl | ProcInst 
+                                        => buf.skipBytes { b => b != b'>' } 
+            case CData                  => buf.skipBytes { b => !buf.strcmp(0, b"]]>") } // skip '<![CDATA['
+            case EntityRef              => buf.skipBytes { b => b != b';' }; buf.skip(1) // skip ';'
             case DTD                    => readDTD()
         }
+        readAfterLastPeek = true
     }
 
     public func readDecl(): (String, ?String, ?Bool) {
@@ -183,9 +191,10 @@ public class XmlReader {
         status.assert(Status.ElementStart)
         buf.skip(1) // skip '<'
 
-        let name = buf.readUntil(isWhitespace)
+        let name = buf.readName()
 
         readAfterLastPeek = true
+        stack.push(name)
         return QName(name, None, None)
     }
 
@@ -201,12 +210,19 @@ public class XmlReader {
         status.assert(Status.ElementEnd)
         buf.skip(2) // skip '</'
         
-        let name = buf.readUntil(isWhitespace)
+        let name = buf.readName()
         if (name != stack.peek()) {
             throw XmlException("Failed to read XML element end tag, expect name `${stack.peek()}` but found `${name}`.")
         }
 
         readAfterLastPeek = true
+        stack.pop()
+
+        // EOF
+        if (stack.isEmpty()) {
+            status = Status.EOF
+        }
+        
         return QName(name, None, None)
     }
 
@@ -297,13 +313,6 @@ public class XmlReader {
 
     private func skipWhitespace(): Unit {
         buf.skipBytes(isWhitespace)
-    }
-
-    private func isWhitespace(b: Byte): Bool {
-        return match(b) {
-            case b' ' | b'\t' | b'\r' | b'\n' => true
-            case _ => false
-        }
     }
 
     private func readString(str: String): Unit {

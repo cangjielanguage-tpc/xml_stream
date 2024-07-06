@@ -111,16 +111,16 @@ struct Status <: Equatable<Status> & ToString {
 
 class BytesInputStream <: ToString {
     private static const TO_STRING_MAX_LEN = 17
-    private let buffer = Array<Byte>(4096, item: 0)
-    private var idx = 0
-    private var len = 0
+    protected let buffer = Array<Byte>(4096, item: 0)
+    protected var idx = 0
+    protected var len = 0
 
     public BytesInputStream(private let rawInput: InputStream) {}
 
     public prop size: Int64 { get() { len } }
 
     public operator func [](idx: Int64): Byte {
-        if (idx >= len && !tryFill()) {
+        if (idx >= len && !tryFill(idx)) {
             throw XmlException("Failed to read data, idx: ${idx} out of size: ${len}.")
         }
 
@@ -204,22 +204,32 @@ class BytesInputStream <: ToString {
         } }
     }
 
-    private func tryFill(): Bool {
-        if (len <= 0) {
+    private func tryFill(minSize: Int64): Bool {
+        while (fill() && len < minSize) {}
+        return len >= minSize
+    }
+
+    private func fill(): Bool {
+        if (len <= 0) { // fast path
             idx = 0
             len = rawInput.read(buffer)
             return len > 0
         }
 
-        let l1 = rawInput.read(buffer.slice(idx + len, buffer.size - idx - len))
-        if (l1 > 0) {
-            len += l1
-            let l2 = rawInput.read(buffer.slice(0, idx))
-            if (l2 > 0) {
-                len += l2
-            }
+        if (len == buffer.size) { // buffer is full
+            return false
         }
-        return l1 > 0
+
+        var wIdx = idx + len
+        let readLen = match (wIdx < buffer.size) {
+            case true  => rawInput.read(buffer.slice(wIdx, buffer.size - wIdx))
+            case false => rawInput.read(buffer.slice(wIdx - buffer.size, buffer.size - len))
+        }
+        if (readLen > 0) {
+            len += readLen
+            return true
+        }
+        return false
     }
 }
 
