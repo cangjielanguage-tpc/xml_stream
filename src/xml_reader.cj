@@ -137,12 +137,7 @@ public class XmlReader {
     public func readElementText(name: String, namespace!: ?String=None): String {
         readElementStart(name, namespace: namespace)
         buf.skipBytes { b => b != b'>' && b != b'/' } // skip attributes
-
-        var data = readText()
-        while (let Some(txt) <- tryReadText()) {
-            data += txt
-        }
-
+        let data = readText()
         readElementEnd(name, namespace: namespace)
         return data
     }
@@ -222,7 +217,7 @@ public class XmlReader {
         if (stack.isEmpty()) {
             status = Status.EOF
         }
-        
+
         return QName(name, None, None)
     }
 
@@ -240,16 +235,6 @@ public class XmlReader {
                 txt
             case status == Status.CData  => readCData()
             case _                       => readEntityRef().decl.value
-        }
-    }
-
-    private func tryReadText(): ?String {
-        peek()
-        return match {
-            case status == Status.Text      => doReadText()
-            case status == Status.CData     => readCData()
-            case status == Status.EntityRef => readEntityRef().decl.value
-            case _ => None
         }
     }
 

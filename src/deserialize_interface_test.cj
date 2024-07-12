@@ -13,7 +13,7 @@ service: {
         service_code: 302000006,
         service_scn: 03,
         file_flag: 0,
-        file_path: path: http://example.org&arg1=v1,
+        file_path: http://example.org&arg1=v1,
         auth_flag: 
     },
     apphead: {
