@@ -4,10 +4,7 @@
 
 package xmlstream
 
-from std import unittest.*
-from std import unittest.testmacro.*
-
-from std import fs.{File, OpenOption}
+import std.unittest.testmacro.*
 
 @Test
 class TestDeserializeInterface {

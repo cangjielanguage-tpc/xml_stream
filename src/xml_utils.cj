@@ -4,8 +4,6 @@
 
 package xmlstream
 
-from std import io.{InputStream, OutputStream}
-
 struct Status <: Equatable<Status> & ToString {
     private static const CONST_INIT             = 0x1u64
     private static const CONST_DECL             = 0x1u64 << 1
@@ -132,6 +130,10 @@ class BytesInputStream <: ToString {
             case false => buffer[this.idx + idx]
             case true  => buffer[this.idx + idx - buffer.size]
         }
+    }
+
+    public func strcmp(idx: Int64, dst: String): Bool {
+        return strcmp(idx, dst.toArray())
     }
 
     public func strcmp(idx: Int64, dst: Array<Byte>): Bool {

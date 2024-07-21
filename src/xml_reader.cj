@@ -45,14 +45,14 @@ public class XmlReader {
         readUntilEvent()
         status = match (buf[0]) {
             case b'<' => match (buf[1]) {
-                case b'?' => match (buf.strcmp(2, b"xml ")) {
+                case b'?' => match (buf.strcmp(2, "xml ")) {
                     case true  => Status.Decl
                     case false => Status.ProcInst
                 }
                 case b'!' => match {
-                    case buf.strcmp(2, b"DOCTYPE") => Status.DTD
-                    case buf.strcmp(2, b"[CDATA[") => Status.CData
-                    case buf.strcmp(2, b"--")      => Status.Comment
+                    case buf.strcmp(2, "DOCTYPE") => Status.DTD
+                    case buf.strcmp(2, "[CDATA[") => Status.CData
+                    case buf.strcmp(2, "--")      => Status.Comment
                     case _ => throw XmlException("Unkonw xml token: ${buf}")
                 }
                 case b'/' => Status.ElementEnd
@@ -61,8 +61,8 @@ public class XmlReader {
             case b'&' => Status.EntityRef // TODO predefined entity: lt/gt/amp/apos/quot
             case _    => match (status.check(Status.ElementStart | Status.Attribute | Status.Namespace)) {
                 case true  => match {
-                    case buf.strcmp(0, b"/>")    => Status.ElementEmpty
-                    case buf.strcmp(0, b"xmlns") => Status.Namespace
+                    case buf.strcmp(0, "/>")    => Status.ElementEmpty
+                    case buf.strcmp(0, "xmlns") => Status.Namespace
                     case _                       => Status.Attribute
                 }
                 case false => Status.Text
@@ -86,7 +86,7 @@ public class XmlReader {
                                            buf.skip(1)
             case Comment | Decl | ProcInst 
                                         => buf.skipBytes { b => b != b'>' } 
-            case CData                  => buf.skipBytes { b => !buf.strcmp(0, b"]]>") } // skip '<![CDATA['
+            case CData                  => buf.skipBytes { b => !buf.strcmp(0, "]]>") } // skip '<![CDATA['
             case EntityRef              => buf.skipBytes { b => b != b';' }; buf.skip(1) // skip ';'
             case DTD                    => readDTD()
         }
@@ -247,7 +247,7 @@ public class XmlReader {
         status.assert(Status.CData)
         buf.skip(9) // <![CDATA[
 
-        let txt = buf.readUntil { b => b == b']' && buf.strcmp(0, b"]]>")}
+        let txt = buf.readUntil { b => b == b']' && buf.strcmp(0, "]]>")}
         buf.skip(3) // ]]>
 
         readAfterLastPeek = true
@@ -314,7 +314,7 @@ public class XmlReader {
 
     private func readByte(b: Byte): Unit {
         if (buf[0] != b) {
-            throw XmlException("Failed to read from `${buf}`, `${Char(b)}` was required.")
+            throw XmlException("Failed to read from `${buf}`, `${Rune(b)}` was required.")
         }
         buf.skip(1)
     }

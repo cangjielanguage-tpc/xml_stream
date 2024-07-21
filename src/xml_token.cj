@@ -9,24 +9,24 @@ package xmlstream
  */
 
 let NameStartCharUnicodeRange = [
-    ('\u{C0}', '\u{D6}'),
-    ('\u{D8}', '\u{F6}'),
-    ('\u{F8}', '\u{2FF}'),
-    ('\u{370}', '\u{37D}'),
-    ('\u{37F}', '\u{1FFF}'),
-    ('\u{200C}', '\u{200D}'),
-    ('\u{2070}', '\u{218F}'),
-    ('\u{2C00}', '\u{2FEF}'),
-    ('\u{3001}', '\u{D7FF}'),
-    ('\u{F900}', '\u{FDCF}'),
-    ('\u{FDF0}', '\u{FFFD}'),
-    ('\u{10000}', '\u{E0000}')
+    (r'\u{C0}', r'\u{D6}'),
+    (r'\u{D8}', r'\u{F6}'),
+    (r'\u{F8}', r'\u{2FF}'),
+    (r'\u{370}', r'\u{37D}'),
+    (r'\u{37F}', r'\u{1FFF}'),
+    (r'\u{200C}', r'\u{200D}'),
+    (r'\u{2070}', r'\u{218F}'),
+    (r'\u{2C00}', r'\u{2FEF}'),
+    (r'\u{3001}', r'\u{D7FF}'),
+    (r'\u{F900}', r'\u{FDCF}'),
+    (r'\u{FDF0}', r'\u{FFFD}'),
+    (r'\u{10000}', r'\u{E0000}')
 ]
 
 let NameCharUnicodeRange = [
-    ('\u{B7}', '\u{B7}'),
-    ('\u{300}', '\u{36F}'),
-    ('\u{203F}', '\u{2040}')
+    (r'\u{B7}', r'\u{B7}'),
+    (r'\u{300}', r'\u{36F}'),
+    (r'\u{203F}', r'\u{2040}')
 ]
 
 extend BytesInputStream {
@@ -77,10 +77,10 @@ extend BytesInputStream {
 
         let b = this[0]
         return match {
-            case (b & 0x80) == 0x00 => (Char(b), 1)
-            case (b & 0xE0) == 0xC0 => (Char(UInt32(leadingMask2 & b) << 8 | UInt32(this[1])), 2)
-            case (b & 0xF0) == 0xE0 => (Char(UInt32(leadingMask3 & b) << 16 | UInt32(this[1] & trailingMask) << 8 | UInt32(this[2])), 3)
-            case (b & 0xF8) == 0xF0 => (Char(UInt32(leadingMask4 & b) << 24 | UInt32(this[1] & trailingMask) << 16 | UInt32(this[2] & trailingMask) << 8 | UInt32(this[3])), 4)
+            case (b & 0x80) == 0x00 => (Rune(b), 1)
+            case (b & 0xE0) == 0xC0 => (Rune(UInt32(leadingMask2 & b) << 8 | UInt32(this[1])), 2)
+            case (b & 0xF0) == 0xE0 => (Rune(UInt32(leadingMask3 & b) << 16 | UInt32(this[1] & trailingMask) << 8 | UInt32(this[2])), 3)
+            case (b & 0xF8) == 0xF0 => (Rune(UInt32(leadingMask4 & b) << 24 | UInt32(this[1] & trailingMask) << 16 | UInt32(this[2] & trailingMask) << 8 | UInt32(this[3])), 4)
             case _ => throw XmlException("Failed to read Rune, by leader byte `${b}` at: `${this}`.")
         }
     }
@@ -90,8 +90,8 @@ func isNameStartChar(c: Rune): Bool {
     return match (c) {
         case ':' | '_' => true
         case _ => match {
-            case ('a' <= c) && (c <= 'z') => true
-            case ('A' <= c) && (c <= 'Z') => true
+            case (r'a' <= c) && (c <= r'z') => true
+            case (r'A' <= c) && (c <= r'Z') => true
             case _ => 
                 for ((min, max) in NameStartCharUnicodeRange where unicodeCheck(c, min, max)) {
                     return true
@@ -105,9 +105,9 @@ func isNameChar(c: Rune): Bool {
     return match (c) {
         case ':' | '_' | '=' | '-' => true
         case _ => match {
-            case ('a' <= c) && (c <= 'z') => true
-            case ('A' <= c) && (c <= 'Z') => true
-            case ('0' <= c) && (c <= '9') => true
+            case (r'a' <= c) && (c <= r'z') => true
+            case (r'A' <= c) && (c <= r'Z') => true
+            case (r'0' <= c) && (c <= r'9') => true
             case _ =>
                 for ((min, max) in NameCharUnicodeRange where unicodeCheck(c, min, max)) {
                     return true

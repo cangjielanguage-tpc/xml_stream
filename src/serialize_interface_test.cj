@@ -4,8 +4,6 @@
 
 package xmlstream
 
-from std import io.ByteArrayStream
-
 @Test
 class SerializeInterfaceTest {
     let expectStr = """
