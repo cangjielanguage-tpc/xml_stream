@@ -111,25 +111,26 @@ struct Status <: Equatable<Status> & ToString {
     }
 }
 
-class BytesInputStream <: ToString {
-    private static const TO_STRING_MAX_LEN = 17
+class BytesInputStream {
     protected let buffer = Array<Byte>(4096, item: 0)
-    protected var idx = 0
-    protected var len = 0
+    protected var window = Array<Byte>() // the slice of data buffer, for fast path
 
     public BytesInputStream(private let rawInput: InputStream) {}
 
-    public prop size: Int64 { get() { len } }
+    public prop size: Int64 { get() { window.size } }
 
     public operator func [](idx: Int64): Byte {
-        if (idx >= len && !tryFill(idx)) {
-            throw XmlException("Failed to read data, idx: ${idx} out of size: ${len}.")
+        try {
+            return window[idx] // fast path
+        } catch (e: IndexOutOfBoundsException) {
+            // ignore the exception
         }
 
-        return match (this.idx + idx >= buffer.size) {
-            case false => buffer[this.idx + idx]
-            case true  => buffer[this.idx + idx - buffer.size]
+        // slow path
+        if (!tryFill(idx)) {
+            throw XmlException("Failed to read data, idx: ${idx} out of size: ${size}.")
         }
+        return window[idx]
     }
 
     public func strcmp(idx: Int64, dst: String): Bool {
@@ -137,8 +138,10 @@ class BytesInputStream <: ToString {
     }
 
     public func strcmp(idx: Int64, dst: Array<Byte>): Bool {
-        if (len - idx < dst.size) {
-            return false
+        if (this.size < dst.size) {
+            if (!tryFill(dst.size) || this.size < dst.size) {
+                return false
+            }
         }
         // used for xml token cmp, no need use memcmp 
         for (i in 0..dst.size) {
@@ -150,89 +153,71 @@ class BytesInputStream <: ToString {
     }
 
     public func skipBytes(condition: (Byte)->Bool): Unit {
-        while(len > 0 && condition(this[0])) {
+        skipIndex { idx => condition(this[idx]) }
+    }
+
+    public func skipIndex(condition: (Int64)->Bool): Unit {
+        var idx = 0
+        while(idx < window.size && condition(idx)) {
             idx ++
-            len --
-            if (idx == buffer.size) {
-                idx = 0
-            }
         }
+        if (idx >= window.size) {
+            window = Array<Byte>()
+            return
+        }
+        window = window.slice(idx, window.size - idx)
     }
 
     public func skip(num: Int64): Unit {
-        if (num >= len) {
-            idx = 0
-            len = 0
+        if (num >= window.size) {
+            window = Array<Byte>()
             return
         }
 
-        len -= num
-        idx += num
-        if (idx >= buffer.size) {
-            idx = 0
-        }
+        window = window.slice(num, window.size - num)
     }
 
     public func readUntil(b: Byte): String {
-        return readUntil { c => c == b }
+        return readUntil { c, _ => c == b }
     }
 
-    public func readUntil(condition: (Byte)->Bool): String {
-        let oldIdx = idx
-        let oldLen = len
-        while (len > 0 && !condition(buffer[idx])) {
+    public func readUntil(condition: (Byte, Int64)->Bool): String {
+        var idx = 0
+        while (idx < window.size && !condition(this[idx], idx)) {
             idx ++
-            len --
-            if (idx == buffer.size) {
-                idx = 0
-            }
         }
-        if (len == 0) {
-            idx = oldIdx
-            len = oldLen
+        if (idx >= window.size) {
             throw XmlException("Failed to readUntil from `${this}`.")
         }
 
-        if (idx > oldIdx) {
-            return unsafe { String.fromUtf8Unchecked(buffer.slice(oldIdx, oldLen - len)) }
-        }
-
-        let sb = StringBuilder()
-        unsafe { sb.appendFromUtf8Unchecked(buffer.slice(oldIdx, buffer.size - oldIdx)) }
-        unsafe { sb.appendFromUtf8Unchecked(buffer.slice(0, idx)) }
-        return sb.toString()
-    }
-
-    public func toString(): String {
-        return unsafe { match (len > TO_STRING_MAX_LEN) {
-            case true  => String.fromUtf8Unchecked(buffer.slice(idx, TO_STRING_MAX_LEN)) + "..."
-            case false => String.fromUtf8Unchecked(buffer.slice(idx, len))
-        } }
+        let readData = window.slice(0, idx)           // read data
+        window = window.slice(idx, window.size - idx) // remain data
+        return String.fromUtf8(readData)
     }
 
     private func tryFill(minSize: Int64): Bool {
-        while (fill() && len < minSize) {}
-        return len >= minSize
+        if (window.size > 0) { // align window to buffer start
+            let dataSize = window.size
+            for (i in 0..dataSize) { // as window is a slice of buffer, we should copy one by one here
+                buffer[i] = window[i]
+            }
+            window = buffer.slice(0, dataSize)
+        }
+
+        while (fill() && window.size < minSize) {}
+        return window.size >= minSize 
     }
 
     private func fill(): Bool {
-        if (len <= 0) { // fast path
-            idx = 0
-            len = rawInput.read(buffer)
-            return len > 0
-        }
-
-        if (len == buffer.size) { // buffer is full
+        let idx = window.size // write index
+        let capacity = buffer.size - idx // write capacity
+        if (capacity == 0) { // buffer is full
             return false
         }
 
-        var wIdx = idx + len
-        let readLen = match (wIdx < buffer.size) {
-            case true  => rawInput.read(buffer.slice(wIdx, buffer.size - wIdx))
-            case false => rawInput.read(buffer.slice(wIdx - buffer.size, buffer.size - len))
-        }
+        let readLen = rawInput.read(buffer.slice(idx, capacity))
         if (readLen > 0) {
-            len += readLen
+            window = buffer.slice(0, idx + readLen)
             return true
         }
         return false
@@ -299,28 +284,5 @@ class Stack<T> {
 
     public func isFull(): Bool {
         return idx == buff.size
-    }
-}
-
-class DisposableCollector<T> {
-    private var buf = Array<T>(4, item: unsafe { zeroValue<T>() })
-    private var idx = 0 
-
-    public func collect(v: T): Unit {
-        if (idx == buf.size) {
-            let newSize = buf.size << 1
-            let newBuf = Array<T>(newSize, item: unsafe { zeroValue<T>() })
-            buf.copyTo(newBuf, 0, 0, buf.size)
-            buf = newBuf
-        }
-        buf[idx] = v
-        idx ++
-    }
-
-    public func dump(): ?Array<T> {
-        if (idx == 0) {
-            return None
-        }
-        return buf.slice(0, idx)
     }
 }
