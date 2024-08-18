@@ -86,7 +86,7 @@ public class XmlReader {
                                            buf.skip(1)
             case Comment | Decl | ProcInst 
                                         => buf.skipBytes { b => b != b'>' } 
-            case CData                  => buf.skipBytes { b => !buf.strcmp(0, "]]>") } // skip '<![CDATA['
+            case CData                  => buf.skipIndex { i => !buf.strcmp(i, "]]>") } // skip '<![CDATA['
             case EntityRef              => buf.skipBytes { b => b != b';' }; buf.skip(1) // skip ';'
             case DTD                    => readDTD()
         }
@@ -247,7 +247,7 @@ public class XmlReader {
         status.assert(Status.CData)
         buf.skip(9) // <![CDATA[
 
-        let txt = buf.readUntil { b => b == b']' && buf.strcmp(0, "]]>")}
+        let txt = buf.readUntil { b, i => b == b']' && buf.strcmp(i, "]]>")}
         buf.skip(3) // ]]>
 
         readAfterLastPeek = true
@@ -334,6 +334,6 @@ public class XmlReader {
 
     private func doReadText(): String {
         // TODO replace \r\n to \n， \r to \n
-        return buf.readUntil { b => b == b'<' || b == b'&' }
+        return buf.readUntil { b, _ => b == b'<' || b == b'&' }
     }
 }

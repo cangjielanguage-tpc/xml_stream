@@ -29,37 +29,39 @@ let NameCharUnicodeRange = [
     (r'\u{203F}', r'\u{2040}')
 ]
 
-extend BytesInputStream {
+private const TO_STRING_MAX_LEN = 17
+extend BytesInputStream <: ToString {
     func readName(): String {
-        var (rune, runeSize) = peekRune()
-        if (!isNameStartChar(rune)) {
-            return ""
+        var (name, nameEnd) = doReadName()
+        if (nameEnd) { // fast path
+            return name
         }
 
-        let oldIdx = idx
-        let oldLen = len
-
-        idx += runeSize
-        len -= runeSize
-
-        (rune, runeSize) = peekRune()
-        while (isNameChar(rune)) {
-            idx += runeSize
-            len -= runeSize
-            if (idx == buffer.size) {
-                idx = 0
-            }
-            (rune, runeSize) = peekRune()
+        let sb = StringBuilder(name)
+        while (!nameEnd) {
+            (name, nameEnd) = doReadName()
+            sb.append(name)
         }
-
-        if (idx > oldIdx) {
-            return unsafe { String.fromUtf8Unchecked(buffer.slice(oldIdx, oldLen - len)) }
-        }
-
-        let sb = StringBuilder()
-        unsafe { sb.appendFromUtf8Unchecked(buffer.slice(oldIdx, buffer.size - oldIdx)) }
-        unsafe { sb.appendFromUtf8Unchecked(buffer.slice(0, idx)) }
         return sb.toString()
+    }
+
+    private func doReadName(): (String, Bool) {
+        var (rune, runeSize) = peekRune(0)
+        if (!isNameStartChar(rune)) {
+            return ("", true)
+        }
+
+        var readLen = runeSize
+
+        (rune, runeSize) = peekRune(readLen)
+        while (readLen < this.size && isNameChar(rune)) {
+            readLen += runeSize
+            (rune, runeSize) = peekRune(readLen)
+        }
+
+        let readData = window.slice(0, readLen)
+        window = window.slice(readLen, window.size - readLen)
+        return (String.fromUtf8(readData), true)
     }
 
     /**
@@ -69,19 +71,44 @@ extend BytesInputStream {
      * 1110_xxxx 10xx_xxxx 10xx_xxxx
      * 1111_0xxx 10xx_xxxx 10xx_xxxx 10xx_xxxx
      */
-    func peekRune(): (Rune, Int64) {
+    func peekRune(idx: Int64): (Rune, Int64) {
         const trailingMask = 0b1011_1111u8
         const leadingMask2 = 0b0001_1111u8
         const leadingMask3 = 0b0000_1111u8
         const leadingMask4 = 0b0000_0111u8
 
-        let b = this[0]
+        let b = this[idx]
         return match {
             case (b & 0x80) == 0x00 => (Rune(b), 1)
-            case (b & 0xE0) == 0xC0 => (Rune(UInt32(leadingMask2 & b) << 8 | UInt32(this[1])), 2)
-            case (b & 0xF0) == 0xE0 => (Rune(UInt32(leadingMask3 & b) << 16 | UInt32(this[1] & trailingMask) << 8 | UInt32(this[2])), 3)
-            case (b & 0xF8) == 0xF0 => (Rune(UInt32(leadingMask4 & b) << 24 | UInt32(this[1] & trailingMask) << 16 | UInt32(this[2] & trailingMask) << 8 | UInt32(this[3])), 4)
+            case (b & 0xE0) == 0xC0 => (Rune(UInt32(leadingMask2 & b) << 8 | UInt32(this[idx + 1])), 2)
+            case (b & 0xF0) == 0xE0 => (Rune(UInt32(leadingMask3 & b) << 16 |
+                                            UInt32(this[idx + 1] & trailingMask) << 8 |
+                                            UInt32(this[idx + 2])), 3)
+            case (b & 0xF8) == 0xF0 => (Rune(UInt32(leadingMask4 & b) << 24 |
+                                            UInt32(this[idx + 1] & trailingMask) << 16 |
+                                            UInt32(this[idx + 2] & trailingMask) << 8 |
+                                            UInt32(this[idx + 3])), 4)
             case _ => throw XmlException("Failed to read Rune, by leader byte `${b}` at: `${this}`.")
+        }
+    }
+
+    public func toString(): String {
+        return match (this.size > TO_STRING_MAX_LEN) {
+            case true  =>
+                let sb = StringBuilder()
+                var idx = 0
+                for (_ in 0..TO_STRING_MAX_LEN) {
+                    let (rune, size) = peekRune(idx)
+                    match (rune) {
+                        case r'\t' => sb.append("\\t")
+                        case r'\r' => sb.append("\\r")
+                        case r'\n' => sb.append("\\n")
+                        case _     => sb.append(rune)
+                    }
+                    idx += size
+                }
+                return sb.toString() + "..."
+            case false => String.fromUtf8(window)
         }
     }
 }
