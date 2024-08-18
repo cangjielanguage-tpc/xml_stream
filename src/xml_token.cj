@@ -59,12 +59,6 @@ extend BytesInputStream <: ToString {
             (rune, runeSize) = peekRune(readLen)
         }
 
-        if (readLen == window.size) {
-            let readData = window
-            window = Array<Byte>()
-            return (String.fromUtf8(readData), false)
-        }
-
         let readData = window.slice(0, readLen)
         window = window.slice(readLen, window.size - readLen)
         return (String.fromUtf8(readData), true)

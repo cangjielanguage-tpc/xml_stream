@@ -120,10 +120,8 @@ class BytesInputStream {
     public prop size: Int64 { get() { window.size } }
 
     public operator func [](idx: Int64): Byte {
-        try {
-            return window[idx] // fast path
-        } catch (e: IndexOutOfBoundsException) {
-            // ignore the exception
+        if (window.size > 0) { // fast path
+            try { return window[idx] } catch (e: IndexOutOfBoundsException) { /* ignore the exception */ }
         }
 
         // slow path
@@ -153,7 +151,11 @@ class BytesInputStream {
     }
 
     public func skipBytes(condition: (Byte)->Bool): Unit {
-        skipIndex { idx => condition(this[idx]) }
+        var idx = 0
+        while(idx < window.size && condition(this[idx])) {
+            idx ++
+        }
+        window = window.slice(idx, window.size - idx)
     }
 
     public func skipIndex(condition: (Int64)->Bool): Unit {
@@ -161,19 +163,10 @@ class BytesInputStream {
         while(idx < window.size && condition(idx)) {
             idx ++
         }
-        if (idx >= window.size) {
-            window = Array<Byte>()
-            return
-        }
         window = window.slice(idx, window.size - idx)
     }
 
     public func skip(num: Int64): Unit {
-        if (num >= window.size) {
-            window = Array<Byte>()
-            return
-        }
-
         window = window.slice(num, window.size - num)
     }
 
