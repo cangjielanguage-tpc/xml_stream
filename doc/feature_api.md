@@ -397,7 +397,7 @@ public XmlWriter(private let output: OutputStream)
 public mut prop elementIndent: String
 ```
 
-功能：元素缩进字符。必须由 '\t' 或者 ' ' 组成。
+功能：元素缩进字符。必须由 '\t' 或者 ' ' 组成。设置为空字符串时，表示不进行缩进。
 
 异常：
 

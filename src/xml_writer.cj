@@ -19,8 +19,8 @@ public class XmlWriter {
     public mut prop elementIndent: String {
         get() { _indent }
         set(v) { 
-            for (b in v where b != b' ' && b != b'\t') {
-                throw IllegalArgumentException("Invalid character `${b}`")
+            for (b in v.runes() where b != r' ' && b != r'\t') {
+                throw IllegalArgumentException("Invalid character `${b}` in the value `${v}` to be set as element indent.")
             }
             _indent = v
         }
