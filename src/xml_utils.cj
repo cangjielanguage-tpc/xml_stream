@@ -120,19 +120,14 @@ class BytesInputStream {
     public prop size: Int64 { get() { window.size } }
 
     public operator func [](idx: Int64): Byte {
-        if (window.size > 0) { // fast path
-            try { return window[idx] } catch (e: IndexOutOfBoundsException) { /* ignore the exception */ }
+        if (idx < window.size) {
+            return window[idx]
         }
 
-        // slow path
         if (!tryFill(idx)) {
             throw XmlException("Failed to read data, idx: ${idx} out of size: ${size}.")
         }
         return window[idx]
-    }
-
-    public func strcmp(idx: Int64, dst: String): Bool {
-        return strcmp(idx, dst.toArray())
     }
 
     public func strcmp(idx: Int64, dst: Array<Byte>): Bool {

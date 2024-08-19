@@ -166,7 +166,7 @@ public class XmlWriter {
     }
 
     private func write(data: String): Unit {
-        output.write(data.toArray())
+        unsafe { output.write(data.rawData()) }
     }
 
 }
