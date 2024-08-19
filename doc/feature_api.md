@@ -377,6 +377,14 @@ public func readCData(): String {
 - XmlException - XML 文档不符合规范。
 - XmlStatusException - 当前事件不支持此方法调用。
 
+### func close()
+
+```cangjie
+public func close(): Unit
+```
+
+功能：释放 Reader 持有的资源，不会关闭底层的 InputStream。
+
 ## class XmlWriter
 
 ### init(OutputStream)

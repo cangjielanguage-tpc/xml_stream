@@ -4,6 +4,8 @@
 
 package xmlstream
 
+import xmlstream.utils.WithPoolField
+
 struct Status <: Equatable<Status> & ToString {
     private static const CONST_INIT             = 0x1u64
     private static const CONST_DECL             = 0x1u64 << 1
@@ -111,11 +113,16 @@ struct Status <: Equatable<Status> & ToString {
     }
 }
 
-class BytesInputStream {
-    protected let buffer = Array<Byte>(4096, item: 0)
-    protected var window = Array<Byte>() // the slice of data buffer, for fast path
+class BytesInputStream <: WithPoolField<Box<Array<Byte>>> {
+    private static let CREATE_POOL_FILED = { => Box<Array<Byte>>(Array<Byte>(4096, item: 0)) }
 
-    public BytesInputStream(private let rawInput: InputStream) {}
+    protected let buffer: Array<Byte>
+    protected var window = Array<Byte>() // the slice of data buffer
+
+    public BytesInputStream(private let rawInput: InputStream) {
+        super(CREATE_POOL_FILED)
+        buffer = super.poolField.value
+    }
 
     public prop size: Int64 { get() { window.size } }
 
@@ -137,10 +144,8 @@ class BytesInputStream {
             }
         }
         // used for xml token cmp, no need use memcmp 
-        for (i in 0..dst.size) {
-            if (this[idx + i] != dst[i]) {
-                return false
-            }
+        for (i in 0..dst.size where this[idx + i] != dst[i]) {
+            return false
         }
         return true
     }

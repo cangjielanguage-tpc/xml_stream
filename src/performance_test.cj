@@ -36,6 +36,7 @@ class PerfTest {
         while (let Some(event) <- reader.peek()) {
             reader.skip()
         }
+        reader.close()
     }
 }
 

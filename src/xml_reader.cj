@@ -290,6 +290,10 @@ public class XmlReader {
         throw UnsupportedException()
     }
 
+    public func close(): Unit {
+        buf.recyclePoolField()
+    }
+
     // TODO support xml:space="preserve"
     private func readUntilEvent(): Unit {
         skipWhitespace()
