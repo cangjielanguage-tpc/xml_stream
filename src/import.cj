@@ -4,5 +4,5 @@ internal import std.io.{InputStream, OutputStream}
 
 // import fot test
 internal import std.unittest.*
-internal import std.fs.{File, OpenOption}
-internal import std.io.ByteArrayStream
+internal import std.fs.*
+internal import std.io.*
